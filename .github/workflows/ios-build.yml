@@ -12,10 +12,6 @@ on:
   push:
     branches: [ main, master ]
 
-concurrency:
-  group: ios-build-${{ github.ref }}
-  cancel-in-progress: true
-
 env:
   BUNDLE_ID: ${{ inputs.bundle_id || 'com.example.kuiklylogin' }}
 
