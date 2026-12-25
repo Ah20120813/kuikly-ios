@@ -1,0 +1,50 @@
+workflows:
+  ios-unsigned-ipa:
+    name: Kuikly iOS unsigned IPA (for sideloading)
+    instance_type: mac_mini_m2
+    max_build_duration: 120
+    environment:
+      xcode: latest
+      cocoapods: default
+      java: 17
+      vars:
+        BUNDLE_ID: com.example.kuiklylogin
+    scripts:
+      - name: Ensure Android platform 34
+        script: |
+          yes | sdkmanager "platforms;android-34" "build-tools;34.0.0" || true
+          java -version
+
+      - name: Generate Xcode project and install Pods
+        script: |
+          cd iosApp
+          chmod +x ../gradlew
+          xcodegen generate
+          pod install
+
+      - name: Build unsigned device app
+        script: |
+          cd iosApp
+          xcodebuild -workspace KuiklyLoginDemo.xcworkspace \
+            -scheme KuiklyLoginDemo \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -configuration Release \
+            -derivedDataPath build-device \
+            PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+
+      - name: Package unsigned IPA
+        script: |
+          APP="iosApp/build-device/Build/Products/Release-iphoneos/KuiklyLoginDemo.app"
+          test -d "$APP"
+          mkdir -p "$CM_BUILD_DIR/build-ipa/Payload"
+          cp -R "$APP" "$CM_BUILD_DIR/build-ipa/Payload/"
+          (cd "$CM_BUILD_DIR/build-ipa" && zip -q -r "$CM_BUILD_DIR/KuiklyLoginDemo-unsigned.ipa" Payload)
+          ls -lh "$CM_BUILD_DIR/KuiklyLoginDemo-unsigned.ipa"
+
+    artifacts:
+      - KuiklyLoginDemo-unsigned.ipa
+      - iosApp/build-device/Build/Products/Release-iphoneos/KuiklyLoginDemo.app
