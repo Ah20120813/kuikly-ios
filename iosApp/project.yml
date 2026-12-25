@@ -1,0 +1,27 @@
+name: KuiklyLoginDemo
+options:
+  bundleIdPrefix: com.example.kuiklylogin
+  deploymentTarget:
+    iOS: '15.0'
+settings:
+  base:
+    CLANG_ENABLE_MODULES: YES
+    DEFINES_MODULE: YES
+targets:
+  KuiklyLoginDemo:
+    type: application
+    platform: iOS
+    deploymentTarget: '15.0'
+    sources:
+      - path: KuiklyLoginDemo
+        excludes:
+          - KuiklyLoginDemo/Resources
+      # 作为 folder reference 整体复制，保留 common/icons/ 目录结构供 assets:// 解析
+      - path: KuiklyLoginDemo/Resources
+        type: folder
+    settings:
+      base:
+        INFOPLIST_FILE: KuiklyLoginDemo/Info.plist
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.kuiklylogin
+        TARGETED_DEVICE_FAMILY: '1,2'
+        SWIFT_OBJC_BRIDGING_HEADER: ''

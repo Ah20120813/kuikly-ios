@@ -1,0 +1,131 @@
+name: iOS Build (Kuikly KMP · 电务管理)
+
+# 免费云端 Mac：GitHub 官方 macOS runner
+# 公开仓库标准 runner 完全免费；私有仓库 Free 计划每月 2000 分钟（macOS 按 10x 折算，约 200 分钟实际构建）
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_id:
+        description: 'App Bundle ID（Apple 全局唯一，侧载冲突时改成你自己的）'
+        required: false
+        default: 'com.example.kuiklylogin'
+  push:
+    branches: [ main, master ]
+
+concurrency:
+  group: ios-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  BUNDLE_ID: ${{ inputs.bundle_id || 'com.example.kuiklylogin' }}
+
+jobs:
+  ios-build:
+    runs-on: macos-14
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK (shared 模块使用 com.android.library)
+        uses: android-actions/setup-android@v3
+
+      - name: Ensure Android Platform 34
+        run: sdkmanager "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle.kts', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      - name: Cache CocoaPods
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/CocoaPods
+          key: pods-${{ runner.os }}-${{ hashFiles('iosApp/Podfile', 'shared/shared.podspec') }}
+          restore-keys: pods-${{ runner.os }}-
+
+      - name: Install XcodeGen and CocoaPods
+        run: brew install xcodegen cocoapods
+
+      - name: Generate Xcode project & install Pods
+        working-directory: iosApp
+        run: |
+          chmod +x ../gradlew
+          xcodegen generate
+          pod install
+
+      - name: Build Debug simulator app
+        working-directory: iosApp
+        run: |
+          xcodebuild -workspace KuiklyLoginDemo.xcworkspace \
+            -scheme KuiklyLoginDemo \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -configuration Debug \
+            -derivedDataPath build \
+            PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" \
+            build
+
+      - name: Try launch in iOS Simulator
+        continue-on-error: true
+        working-directory: iosApp
+        run: |
+          APP="build/Build/Products/Debug-iphonesimulator/KuiklyLoginDemo.app"
+          UDID="$(xcrun simctl list devices available | grep -m1 'iPhone' | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')"
+          echo "Using simulator: $UDID"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl launch "$UDID" "$BUNDLE_ID"
+
+      - name: Upload simulator app artifact
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: KuiklyLoginDemo-iphonesimulator
+          path: iosApp/build/Build/Products/Debug-iphonesimulator/KuiklyLoginDemo.app
+          if-no-files-found: error
+
+      # 真机 IPA：无签名包，下载到 Windows 后用 Sideloadly / AltStore 以免费 Apple ID 重签安装
+      - name: Build unsigned device app
+        working-directory: iosApp
+        run: |
+          xcodebuild -workspace KuiklyLoginDemo.xcworkspace \
+            -scheme KuiklyLoginDemo \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -configuration Release \
+            -derivedDataPath build-device \
+            PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+
+      - name: Package unsigned IPA for sideloading
+        working-directory: iosApp
+        run: |
+          APP="build-device/Build/Products/Release-iphoneos/KuiklyLoginDemo.app"
+          test -d "$APP"
+          mkdir -p "$GITHUB_WORKSPACE/build-ipa/Payload"
+          cp -R "$APP" "$GITHUB_WORKSPACE/build-ipa/Payload/"
+          (cd "$GITHUB_WORKSPACE/build-ipa" && zip -q -r "$GITHUB_WORKSPACE/KuiklyLoginDemo-unsigned.ipa" Payload)
+          ls -lh "$GITHUB_WORKSPACE/KuiklyLoginDemo-unsigned.ipa"
+
+      - name: Upload unsigned device IPA artifact
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: KuiklyLoginDemo-unsigned-ipa
+          path: KuiklyLoginDemo-unsigned.ipa
+          if-no-files-found: error

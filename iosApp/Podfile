@@ -1,0 +1,13 @@
+source 'https://cdn.cocoapods.org/'
+source 'https://mirrors.tencent.com/nexus/repository/maven-tencent/'
+
+platform :ios, '15.0'
+
+target 'KuiklyLoginDemo' do
+  inhibit_all_warnings!
+
+  # 渲染层版本取 Kuikly 版本号（不带 kotlin 后缀）
+  pod 'OpenKuiklyIOSRender', '2.26.0'
+  # 共享层 KMP 编译出的 shared.framework
+  pod 'shared', :path => '../shared'
+end
