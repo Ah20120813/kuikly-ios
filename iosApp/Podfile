@@ -10,3 +10,14 @@ target 'KuiklyLoginDemo' do
   # 共享层 KMP 编译出的 shared.framework
   pod 'shared', :path => '../shared'
 end
+
+# Xcode 15+ 不再支持 IPHONEOS_DEPLOYMENT_TARGET < 15.0，
+# 而 OpenKuiklyIOSRender podspec 仍声明 12.0，统一抬到 15.0
+post_install do |installer|
+  installer.pods_project.targets.each do |target|
+    target.build_configurations.each do |config|
+      current = config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'].to_f
+      config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0' if current < 15.0
+    end
+  end
+end
