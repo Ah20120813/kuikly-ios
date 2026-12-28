@@ -52,6 +52,9 @@ workflows:
           test -d "$APP"
           mkdir -p "$CM_BUILD_DIR/build-ipa/Payload"
           cp -R "$APP" "$CM_BUILD_DIR/build-ipa/Payload/"
+          # iOS 27 installd cannot read CFBundleIdentifier when .app contains a nested
+          # Resources/ directory; its icons are already duplicated in the .app root.
+          rm -rf "$CM_BUILD_DIR/build-ipa/Payload/KuiklyLoginDemo.app/Resources"
           (cd "$CM_BUILD_DIR/build-ipa" && zip -q -r "$CM_BUILD_DIR/KuiklyLoginDemo-unsigned.ipa" Payload)
           ls -lh "$CM_BUILD_DIR/KuiklyLoginDemo-unsigned.ipa"
 
