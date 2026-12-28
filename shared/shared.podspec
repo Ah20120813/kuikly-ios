@@ -12,8 +12,9 @@ Pod::Spec.new do |s|
   # KMP embedAndSignPodAppleFrameworkForXcode 输出的 framework 路径
   s.vendored_frameworks = 'build/cocoapods/framework/shared.framework'
 
-  # Kuikly 默认从 mainBundle 按 common/icons/xxx.svg 路径加载共享资源
-  s.resources = ['src/commonMain/assets/**/*']
+  # 资源由 iosApp/project.yml 的 KuiklyLoginDemo/Resources folder reference 统一拷贝
+  # （含 svg 与 iOS 侧 SVG->PNG 所需的 png）；此处不可重复声明，否则触发
+  # Xcode "Multiple commands produce ... .svg" 错误
 
   s.script_phases = [
     {
