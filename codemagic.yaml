@@ -38,6 +38,14 @@ workflows:
             CODE_SIGNING_REQUIRED=NO \
             build
 
+      - name: Ad-hoc sign device app (creates CodeResources for sideloading)
+        script: |
+          APP="iosApp/build-device/Build/Products/Release-iphoneos/KuiklyLoginDemo.app"
+          test -d "$APP"
+          /usr/bin/codesign --force --deep --sign - "$APP"
+          /usr/bin/codesign -dv "$APP" 2>&1 | head -20
+          /usr/bin/plutil -p "$APP/Info.plist" | grep CFBundleIdentifier
+
       - name: Package unsigned IPA
         script: |
           APP="iosApp/build-device/Build/Products/Release-iphoneos/KuiklyLoginDemo.app"
