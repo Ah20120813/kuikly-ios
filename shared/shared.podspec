@@ -23,7 +23,16 @@ Pod::Spec.new do |s|
       :shell_path => '/bin/sh',
       :script => <<-SCRIPT
         cd "$PODS_TARGET_SRCROOT/.."
-        ./gradlew :shared:embedAndSignPodAppleFrameworkForXcode
+        if [ "$CONFIGURATION" = "Debug" ]; then
+          ./gradlew :shared:linkDebugFrameworkIosArm64
+          SRC="shared/build/bin/iosArm64/debugFramework/shared.framework"
+        else
+          ./gradlew :shared:linkReleaseFrameworkIosArm64
+          SRC="shared/build/bin/iosArm64/releaseFramework/shared.framework"
+        fi
+        mkdir -p "shared/build/cocoapods/framework"
+        rm -rf "shared/build/cocoapods/framework/shared.framework"
+        cp -R "$SRC" "shared/build/cocoapods/framework/shared.framework"
       SCRIPT
     }
   ]
