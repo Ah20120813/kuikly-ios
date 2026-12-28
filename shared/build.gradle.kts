@@ -20,9 +20,14 @@ kotlin {
 
     // iOS 目标仅在 macOS 上启用，Windows 下也能正常编译 Android / 资源检查
     if (isMac) {
-        iosX64()
-        iosArm64()
-        iosSimulatorArm64()
+        // 显式声明 framework 二进制，否则 Kotlin/Native 只生成 klib，
+        // 不会出现 :shared:linkReleaseFrameworkIosArm64 / linkDebugFrameworkIosArm64 任务
+        listOf(iosX64(), iosArm64(), iosSimulatorArm64()).forEach { target ->
+            target.binaries.framework {
+                baseName = "shared"
+                isStatic = true
+            }
+        }
     }
 
     @OptIn(ExperimentalKotlinGradlePluginApi::class)

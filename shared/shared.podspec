@@ -22,14 +22,17 @@ Pod::Spec.new do |s|
       :execution_position => :before_compile,
       :shell_path => '/bin/sh',
       :script => <<-SCRIPT
+        set -e
         cd "$PODS_TARGET_SRCROOT/.."
         if [ "$CONFIGURATION" = "Debug" ]; then
-          ./gradlew :shared:linkDebugFrameworkIosArm64
+          TASK=":shared:linkDebugFrameworkIosArm64"
           SRC="shared/build/bin/iosArm64/debugFramework/shared.framework"
         else
-          ./gradlew :shared:linkReleaseFrameworkIosArm64
+          TASK=":shared:linkReleaseFrameworkIosArm64"
           SRC="shared/build/bin/iosArm64/releaseFramework/shared.framework"
         fi
+        ./gradlew "$TASK"
+        test -d "$SRC" || { echo "ERROR: $SRC not found after $TASK" >&2; exit 1; }
         mkdir -p "shared/build/cocoapods/framework"
         rm -rf "shared/build/cocoapods/framework/shared.framework"
         cp -R "$SRC" "shared/build/cocoapods/framework/shared.framework"
