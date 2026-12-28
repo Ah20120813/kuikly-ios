@@ -1,5 +1,4 @@
 source 'https://cdn.cocoapods.org/'
-source 'https://mirrors.tencent.com/nexus/repository/maven-tencent/'
 
 platform :ios, '15.0'
 

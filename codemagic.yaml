@@ -17,6 +17,8 @@ workflows:
 
       - name: Generate Xcode project and install Pods
         script: |
+          command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
+          command -v pod >/dev/null 2>&1 || brew install cocoapods
           cd iosApp
           chmod +x ../gradlew
           xcodegen generate
