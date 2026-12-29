@@ -22,13 +22,13 @@ kotlin {
     if (isMac) {
         // 显式声明 framework 二进制，否则 Kotlin/Native 只生成 klib，
         // 不会出现 :shared:linkReleaseFrameworkIosArm64 / linkDebugFrameworkIosArm64 任务。
-        // 必须保持动态 framework（isStatic = false）：Kuikly iOS 渲染层通过
-        // NSClassFromString("SharedKuiklyCoreEntry") 动态查找 Kotlin 入口，
-        // 静态 framework 会被 Xcode 的 dead_strip 全部裁掉导致蓝屏。
+        // 必须用静态 framework：动态 framework 在链接阶段找不到渲染层的
+        // _com_tencent_kuikly_IsCurrentOnContextThread 符号；静态 framework 由
+        // project.yml 的 OTHER_LDFLAGS (-ObjC + -force_load) 强制加载 Kotlin 入口类。
         listOf(iosX64(), iosArm64(), iosSimulatorArm64()).forEach { target ->
             target.binaries.framework {
                 baseName = "shared"
-                isStatic = false
+                isStatic = true
             }
         }
     }
