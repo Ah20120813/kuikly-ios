@@ -7,7 +7,12 @@ import com.example.kuiklylogin.model.ServerConfig
 
 /** 统一接口返回，data 为 {} 表示无业务体的成功响应 */
 sealed class ApiResult {
-    data class Success(val data: JSONObject, val statusCode: Int? = null) : ApiResult()
+    data class Success(
+        val data: JSONObject,
+        val statusCode: Int? = null,
+        /** true 表示数据来自本地缓存数据库，随后仍会用网络结果刷新 */
+        val fromCache: Boolean = false
+    ) : ApiResult()
     data class Failure(val message: String, val statusCode: Int? = null) : ApiResult()
 }
 
