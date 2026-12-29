@@ -6,7 +6,9 @@ Pod::Spec.new do |s|
   s.license      = { :type => 'MIT' }
   s.author       = { 'KuiklyLoginDemo' => 'developer@example.com' }
   s.source       = { :path => '.' }
-  s.static_framework = true
+  # 动态 framework：Kuikly 入口类靠 NSClassFromString 动态加载，
+  # 声明 static_framework 会让 Xcode 裁掉全部 Kotlin 代码
+  s.libraries    = 'c++'
   s.ios.deployment_target = '15.0'
 
   # KMP embedAndSignPodAppleFrameworkForXcode 输出的 framework 路径
