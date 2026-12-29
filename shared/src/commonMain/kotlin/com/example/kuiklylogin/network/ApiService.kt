@@ -3,6 +3,7 @@ package com.example.kuiklylogin.network
 import com.tencent.kuikly.core.nvi.serialization.json.JSONArray
 import com.tencent.kuikly.core.nvi.serialization.json.JSONObject
 import com.example.kuiklylogin.model.*
+import com.example.kuiklylogin.storage.PlanCacheDb
 
 /** 从列表跳转到详情 / 审核 / 选人页时携带的业务上下文 */
 data class ExamineContext(
@@ -109,6 +110,38 @@ class ApiService(val client: ApiClient) {
         callback: (ApiResult, T?) -> Unit
     ) = callback(result, data)
 
+    /**
+     * 带本地数据库缓存的读接口：
+     * 1) 先同步读取缓存并立即回调（fromCache=true），保证列表页 / 详情页首帧有数据；
+     * 2) 再发网络请求，成功后写入缓存并回调最新数据；
+     * 3) 网络失败但已有缓存时静默保留缓存，避免错误提示覆盖已展示的数据。
+     */
+    private fun <T> cachedPost(
+        path: String,
+        body: JSONObject,
+        table: String,
+        subKey: String,
+        parse: (JSONObject) -> T?,
+        callback: (ApiResult, T?) -> Unit
+    ) {
+        val pager = client.pager
+        val cached = PlanCacheDb.load(pager, table, subKey)
+        if (cached != null) {
+            val cachedData = parse(cached.data)
+            if (cachedData != null) {
+                callback(ApiResult.Success(cached.data, fromCache = true), cachedData)
+            }
+        }
+        post(path, body) { result ->
+            if (result is ApiResult.Success) {
+                PlanCacheDb.save(pager, table, subKey, result.data)
+                callback(result, parse(result.data))
+            } else if (cached == null) {
+                callback(result, null)
+            }
+        }
+    }
+
     /** 审批 / deptUsers 共用的必传操作人字段 */
     private fun examineBase(
         id: Long,
@@ -150,48 +183,57 @@ class ApiService(val client: ApiClient) {
 
     // ==================== 一、日计划 ====================
 
-    /** 1. 获取日计划列表 POST /dayplan/list */
+    /** 1. 获取日计划列表 POST /dayplan/list（本地数据库缓存 + 网络刷新） */
     fun dayPlanList(
         fdate: String = session.effectiveQueryDate,
         pageNo: Int = 1,
         pageSize: Int = 10,
         callback: (ApiResult, PagedResult<DayPlanRow>?) -> Unit
     ) {
-        post(
-            ApiPaths.DAYPLAN_LIST,
-            JSONObject()
+        cachedPost(
+            path = ApiPaths.DAYPLAN_LIST,
+            body = JSONObject()
                 .put("FDATE", fdate)
                 .put("PAGE_NO", pageNo)
-                .put("PAGE_SIZE", pageSize)
-        ) { result ->
-            val parsed = if (result is ApiResult.Success) parseDayPlanList(result.data) else null
-            notify(result, parsed, callback)
-        }
+                .put("PAGE_SIZE", pageSize),
+            table = PlanCacheDb.TABLE_LIST,
+            subKey = "${fdate}_${pageNo}_${pageSize}",
+            parse = { parseDayPlanList(it) },
+            callback = callback
+        )
     }
 
-    /** 2. 获取日计划详情的基本信息 POST /dayplan/getMainInfo */
+    /** 2. 获取日计划详情的基本信息 POST /dayplan/getMainInfo（本地缓存） */
     fun dayPlanGetMainInfo(
         id: Long,
         callback: (ApiResult, DayPlanMainInfo?) -> Unit
     ) {
-        post(ApiPaths.DAYPLAN_GET_MAIN_INFO, JSONObject().put("ID", id)) { result ->
-            val parsed = if (result is ApiResult.Success) parseDayPlanMainInfo(result.data) else null
-            notify(result, parsed, callback)
-        }
+        cachedPost(
+            path = ApiPaths.DAYPLAN_GET_MAIN_INFO,
+            body = JSONObject().put("ID", id),
+            table = PlanCacheDb.TABLE_DETAIL,
+            subKey = "$id",
+            parse = { parseDayPlanMainInfo(it) },
+            callback = callback
+        )
     }
 
     /**
-     * 2b. 获取日计划详情原始字段（POST /dayplan/getMainInfo）。
+     * 2b. 获取日计划详情原始字段（POST /dayplan/getMainInfo，与基本信息共用缓存）。
      * 与原工程一致：基本信息由 /custom/config 下发的 ffield 动态映射，而不是固定字段。
      */
     fun dayPlanGetMainInfoFields(
         id: Long,
         callback: (ApiResult, Map<String, String>?) -> Unit
     ) {
-        post(ApiPaths.DAYPLAN_GET_MAIN_INFO, JSONObject().put("ID", id)) { result ->
-            val parsed = if (result is ApiResult.Success) parseMainInfoFields(result.data) else null
-            notify(result, parsed, callback)
-        }
+        cachedPost(
+            path = ApiPaths.DAYPLAN_GET_MAIN_INFO,
+            body = JSONObject().put("ID", id),
+            table = PlanCacheDb.TABLE_DETAIL,
+            subKey = "$id",
+            parse = { parseMainInfoFields(it) },
+            callback = callback
+        )
     }
 
     /** 3. 日计划审批 POST /dayplan/examine */
@@ -239,15 +281,19 @@ class ApiService(val client: ApiClient) {
         }
     }
 
-    /** 6. 获取派工单分组单 POST /workOrder/getGroupWorkOrderInfo */
+    /** 6. 获取派工单分组单 POST /workOrder/getGroupWorkOrderInfo（本地缓存） */
     fun workOrderGetGroupInfo(
         groupId: Long,
         callback: (ApiResult, GroupWorkOrderInfo?) -> Unit
     ) {
-        post(ApiPaths.WORK_ORDER_GET_GROUP_INFO, JSONObject().put("ID", groupId)) { result ->
-            val parsed = if (result is ApiResult.Success) parseGroupWorkOrderInfo(result.data) else null
-            notify(result, parsed, callback)
-        }
+        cachedPost(
+            path = ApiPaths.WORK_ORDER_GET_GROUP_INFO,
+            body = JSONObject().put("ID", groupId),
+            table = PlanCacheDb.TABLE_GROUP,
+            subKey = "$groupId",
+            parse = { parseGroupWorkOrderInfo(it) },
+            callback = callback
+        )
     }
 
     /** 7. 派工单销号 POST /workOrder/xh */
@@ -388,20 +434,28 @@ class ApiService(val client: ApiClient) {
 
     // ==================== 四、天窗计划 ====================
 
-    /** 14. 获取维修天窗计划信息 POST /wxplan/getInfo */
+    /** 14. 获取维修天窗计划信息 POST /wxplan/getInfo（本地缓存） */
     fun wxPlanGetInfo(id: Long, callback: (ApiResult, SkyPlanInfo?) -> Unit) {
-        post(ApiPaths.WXPLAN_GET_INFO, JSONObject().put("ID", id)) { result ->
-            val parsed = if (result is ApiResult.Success) parseSkyPlanInfo(result.data, false) else null
-            notify(result, parsed, callback)
-        }
+        cachedPost(
+            path = ApiPaths.WXPLAN_GET_INFO,
+            body = JSONObject().put("ID", id),
+            table = PlanCacheDb.TABLE_SKY,
+            subKey = "wx_$id",
+            parse = { parseSkyPlanInfo(it, false) },
+            callback = callback
+        )
     }
 
-    /** 15. 获取施工天窗计划信息 POST /sgplan/getInfo */
+    /** 15. 获取施工天窗计划信息 POST /sgplan/getInfo（本地缓存） */
     fun sgPlanGetInfo(id: Long, callback: (ApiResult, SkyPlanInfo?) -> Unit) {
-        post(ApiPaths.SGPLAN_GET_INFO, JSONObject().put("ID", id)) { result ->
-            val parsed = if (result is ApiResult.Success) parseSkyPlanInfo(result.data, true) else null
-            notify(result, parsed, callback)
-        }
+        cachedPost(
+            path = ApiPaths.SGPLAN_GET_INFO,
+            body = JSONObject().put("ID", id),
+            table = PlanCacheDb.TABLE_SKY,
+            subKey = "sg_$id",
+            parse = { parseSkyPlanInfo(it, true) },
+            callback = callback
+        )
     }
 
     private fun cashBody(request: SkyCashRequest): JSONObject = JSONObject().apply {
@@ -544,20 +598,21 @@ class ApiService(val client: ApiClient) {
 
     // ==================== 七、自定义配置 ====================
 
-    /** 22. 自定义配置 POST /custom/config */
+    /** 22. 自定义配置 POST /custom/config（本地缓存） */
     fun customConfig(
         fmodel: String = "dayPlanApp",
         fkind: String = "Y",
         callback: (ApiResult, List<CustomConfigItem>?) -> Unit
     ) {
-        post(
-            ApiPaths.CUSTOM_CONFIG,
-            JSONObject()
+        cachedPost(
+            path = ApiPaths.CUSTOM_CONFIG,
+            body = JSONObject()
                 .put("fmodel", fmodel)
-                .put("fkind", fkind)
-        ) { result ->
-            val parsed = if (result is ApiResult.Success) parseCustomConfig(result.data) else null
-            notify(result, parsed, callback)
-        }
+                .put("fkind", fkind),
+            table = PlanCacheDb.TABLE_CONFIG,
+            subKey = "${fmodel}_${fkind}",
+            parse = { parseCustomConfig(it) },
+            callback = callback
+        )
     }
 }
