@@ -71,4 +71,19 @@
     return view;
 }
 
+- (NSDictionary<NSString *, NSObject *> *)contextPageData {
+    return @{
+        @"appId": @"1",
+        @"sysLang": [[NSLocale preferredLanguages] firstObject] ?: @"zh-CN"
+    };
+}
+
+- (void)onPageLoadComplete:(BOOL)isSucceed error:(NSError *)error mode:(KuiklyContextMode)mode {
+    NSLog(@"[Kuikly] page load complete: succeed=%d error=%@", isSucceed, error);
+}
+
+- (void)onUnhandledException:(NSString *)exReason stack:(NSString *)callstackStr mode:(KuiklyContextMode)mode {
+    NSLog(@"[Kuikly] unhandled exception: %@\n%@", exReason, callstackStr);
+}
+
 @end
