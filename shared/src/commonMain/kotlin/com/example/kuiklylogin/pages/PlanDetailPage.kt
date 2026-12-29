@@ -94,7 +94,11 @@ internal class PlanDetailPage : BaseAppPager() {
             api.dayPlanGetMainInfoFields(examine.id) { result, fields ->
                 if (result is ApiResult.Success && fields != null && fields.isNotEmpty()) {
                     fieldValues = fields
-                    requestState = "详情接口已返回（/dayplan/getMainInfo，${fields.size} 个字段）"
+                    requestState = if (result.fromCache) {
+                        "本地缓存（正在同步 /dayplan/getMainInfo，${fields.size} 个字段）"
+                    } else {
+                        "详情接口已返回（/dayplan/getMainInfo，${fields.size} 个字段）"
+                    }
                     hint = ""
                     rebuildBasicRows()
                     syncTabsFromApi()
@@ -174,16 +178,18 @@ internal class PlanDetailPage : BaseAppPager() {
         basicRows.addAll(rows)
     }
 
-    /** 计划信息 / 分组单 Tab 数据按需懒加载 */
+    /** 计划信息 / 分组单 Tab 数据按需懒加载（缓存命中后仍允许网络结果再次刷新） */
     private fun loadTabContent(index: Int) {
-        if (examine.id <= 0L || !loadedTabs.add(index)) return
-        if (index == 0) return
+        if (examine.id <= 0L || index == 0 || index in loadedTabs) return
         val title = tabTitles.getOrNull(index) ?: return
         when {
             title == "计划信息" -> {
                 val id = if (examine.sourceId > 0L) examine.sourceId else examine.id
                 val callback: (ApiResult, SkyPlanInfo?) -> Unit = { result, data ->
-                    if (result is ApiResult.Success && data != null) skyInfo = data
+                    if (result is ApiResult.Success && data != null) {
+                        skyInfo = data
+                        if (!result.fromCache) loadedTabs.add(index)
+                    }
                 }
                 if (examine.sourceType.contains("施工")) {
                     api.sgPlanGetInfo(id, callback)
@@ -196,7 +202,10 @@ internal class PlanDetailPage : BaseAppPager() {
                 val groupId = examine.disGroupIds.getOrNull(groupIndex)
                 if (groupId != null && groupId > 0L) {
                     api.workOrderGetGroupInfo(groupId) { result, data ->
-                        if (result is ApiResult.Success && data != null) groupInfo = data
+                        if (result is ApiResult.Success && data != null) {
+                            groupInfo = data
+                            if (!result.fromCache) loadedTabs.add(index)
+                        }
                     }
                 }
             }
