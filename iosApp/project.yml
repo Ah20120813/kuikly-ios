@@ -26,3 +26,9 @@ targets:
         TARGETED_DEVICE_FAMILY: '1,2'
         SWIFT_OBJC_BRIDGING_HEADER: ''
         ENABLE_USER_SCRIPT_SANDBOXING: NO
+        # Kuikly 通过 NSClassFromString("SharedKuiklyCoreEntry") 动态查找 Kotlin 入口，
+        # 静态 shared.framework 需 -ObjC + -force_load 才能避免被链接器全部裁掉
+        OTHER_LDFLAGS:
+          - "$(inherited)"
+          - "-ObjC"
+          - '-force_load "$(SRCROOT)/../shared/build/cocoapods/framework/shared.framework/shared"'
