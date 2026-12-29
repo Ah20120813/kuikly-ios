@@ -26,6 +26,14 @@ workflows:
 
       - name: Build unsigned device app
         script: |
+          # 先构建 shared.framework：app 的 -force_load 在链接时必须能找到该文件，
+          # 不能等 Pod 的脚本阶段（Xcode 不保证 app 链接晚于 Pod 脚本）
+          cd "$CM_BUILD_DIR"
+          ./gradlew :shared:linkReleaseFrameworkIosArm64
+          mkdir -p shared/build/cocoapods/framework
+          rm -rf shared/build/cocoapods/framework/shared.framework
+          cp -R shared/build/bin/iosArm64/releaseFramework/shared.framework shared/build/cocoapods/framework/
+          ls -lh shared/build/cocoapods/framework/shared.framework/shared
           cd iosApp
           xcodebuild -workspace KuiklyLoginDemo.xcworkspace \
             -scheme KuiklyLoginDemo \
@@ -36,6 +44,7 @@ workflows:
             PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
+            OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED=YES \
             build
 
       - name: Ad-hoc sign device app (creates CodeResources for sideloading)
