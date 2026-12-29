@@ -23,6 +23,10 @@ Pod::Spec.new do |s|
       :execution_position => :before_compile,
       :shell_path => '/bin/sh',
       :script => <<-SCRIPT
+        if [ "$OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED" = "YES" ]; then
+          echo "Skipping Gradle build: shared.framework prebuilt by CI"
+          exit 0
+        fi
         set -e
         cd "$PODS_TARGET_SRCROOT/.."
         if [ "$CONFIGURATION" = "Debug" ]; then
