@@ -3,6 +3,8 @@ package com.example.kuiklylogin.pages
 import com.tencent.kuikly.core.annotations.Page
 import com.tencent.kuikly.core.base.ViewBuilder
 import com.tencent.kuikly.core.module.RouterModule
+import com.tencent.kuikly.core.timer.clearTimeout
+import com.tencent.kuikly.core.timer.setTimeout
 import com.tencent.kuikly.core.views.Image
 import com.tencent.kuikly.core.views.Text
 import com.tencent.kuikly.core.views.View
@@ -13,10 +15,37 @@ import com.example.kuiklylogin.theme.AppRoutes
 
 /**
  * 铁路电务管理启动页：
- * 蓝底 + 铁路信号盾 Logo + 应用名「电务管理」+ 钢轨装饰，点击任意处进入登录入口。
+ * 蓝底 + 铁路信号盾 Logo + 应用名「电务管理」+ 钢轨装饰；
+ * 3 秒后自动跳转登录入口，也可点击右上方「跳过」胶囊或页面任意处立即进入。
  */
 @Page(AppRoutes.SPLASH)
 internal class SplashPage : BaseAppPager() {
+
+    companion object {
+        private const val AUTO_JUMP_DELAY_MS = 3000
+    }
+
+    private var navigated = false
+    private var timerRef: String = ""
+
+    override fun created() {
+        super.created()
+        timerRef = setTimeout(AUTO_JUMP_DELAY_MS) {
+            enterLoginEntry()
+        }
+    }
+
+    /** 跳转去重：自动跳转、跳过胶囊、点击页面任意处只会执行一次 */
+    private fun enterLoginEntry() {
+        if (navigated) return
+        navigated = true
+        if (timerRef.isNotEmpty()) {
+            clearTimeout(timerRef)
+            timerRef = ""
+        }
+        acquireModule<RouterModule>(RouterModule.MODULE_NAME)
+            .openPage(AppRoutes.LOGIN_ENTRY)
+    }
 
     override fun body(): ViewBuilder {
         val ctx = this
@@ -30,16 +59,33 @@ internal class SplashPage : BaseAppPager() {
 
             SystemStatusBarSpacer(AppColors.PRIMARY_BLUE)
 
+            // 右上方「跳过」胶囊：半透明白底 + 蓝字，点击立即进入登录入口
+            View {
+                attr {
+                    absolutePosition(right = 20f, top = pagerData.statusBarHeight + 12f)
+                    size(64f, 30f)
+                    borderRadius(15f)
+                    backgroundColor(AppColors.WHITE.opacity(0.22f))
+                    allCenter()
+                }
+                event { click { ctx.enterLoginEntry() } }
+                Text {
+                    attr {
+                        text("跳过")
+                        fontSize(13f)
+                        color(AppColors.WHITE)
+                        textAlignCenter()
+                    }
+                }
+            }
+
             View {
                 attr {
                     flex(1f)
                     width(pagerData.pageViewWidth)
                 }
                 event {
-                    click {
-                        ctx.acquireModule<RouterModule>(RouterModule.MODULE_NAME)
-                            .openPage(AppRoutes.LOGIN_ENTRY)
-                    }
+                    click { ctx.enterLoginEntry() }
                 }
 
                 // 顶部铁路信号徽标
@@ -101,6 +147,17 @@ internal class SplashPage : BaseAppPager() {
                         color(AppColors.SPLASH_VERSION)
                         absolutePosition(left = 0f, top = 410f, right = 0f)
                         height(20f)
+                        textAlignCenter()
+                    }
+                }
+
+                Text {
+                    attr {
+                        text("3 秒后自动进入 · 点击任意处跳过")
+                        fontSize(11f)
+                        color(AppColors.SPLASH_VERSION)
+                        absolutePosition(left = 0f, top = pagerData.pageViewHeight - 92f, right = 0f)
+                        height(18f)
                         textAlignCenter()
                     }
                 }
