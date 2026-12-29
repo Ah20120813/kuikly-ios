@@ -42,8 +42,13 @@ workflows:
         script: |
           APP="iosApp/build-device/Build/Products/Release-iphoneos/KuiklyLoginDemo.app"
           test -d "$APP"
+          # 动态 shared.framework 需先签名，否则 --deep 可能漏签嵌套 framework
+          find "$APP/Frameworks" -maxdepth 2 -name '*.framework' -print 2>/dev/null | while read -r FW; do
+            /usr/bin/codesign --force --sign - "$FW"
+          done
           /usr/bin/codesign --force --deep --sign - "$APP"
           /usr/bin/codesign -dv "$APP" 2>&1 | head -20
+          ls -lh "$APP/Frameworks" 2>/dev/null || true
           /usr/bin/plutil -p "$APP/Info.plist" | grep CFBundleIdentifier
 
       - name: Package unsigned IPA
