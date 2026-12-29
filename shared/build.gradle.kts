@@ -21,11 +21,14 @@ kotlin {
     // iOS 目标仅在 macOS 上启用，Windows 下也能正常编译 Android / 资源检查
     if (isMac) {
         // 显式声明 framework 二进制，否则 Kotlin/Native 只生成 klib，
-        // 不会出现 :shared:linkReleaseFrameworkIosArm64 / linkDebugFrameworkIosArm64 任务
+        // 不会出现 :shared:linkReleaseFrameworkIosArm64 / linkDebugFrameworkIosArm64 任务。
+        // 必须保持动态 framework（isStatic = false）：Kuikly iOS 渲染层通过
+        // NSClassFromString("SharedKuiklyCoreEntry") 动态查找 Kotlin 入口，
+        // 静态 framework 会被 Xcode 的 dead_strip 全部裁掉导致蓝屏。
         listOf(iosX64(), iosArm64(), iosSimulatorArm64()).forEach { target ->
             target.binaries.framework {
                 baseName = "shared"
-                isStatic = true
+                isStatic = false
             }
         }
     }
