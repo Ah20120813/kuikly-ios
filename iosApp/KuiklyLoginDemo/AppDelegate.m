@@ -1,4 +1,5 @@
 #import "AppDelegate.h"
+#import "SceneDelegate.h"
 #import "KRRouterHandler.h"
 #import "KRImageExpandHandler.h"
 #import <OpenKuiklyIOSRender/KuiklyRenderBridge.h>
@@ -19,8 +20,11 @@ didFinishLaunchingWithOptions:(NSDictionary *)launchOptions {
 - (UISceneConfiguration *)application:(UIApplication *)application
 configurationForConnectingSceneSession:(UISceneSession *)connectingSceneSession
                                options:(UISceneConnectionOptions *)options {
-    return [[UISceneConfiguration alloc] initWithName:@"Default Configuration"
-                                          sessionRole:connectingSceneSession.role];
+    UISceneConfiguration *configuration = [[UISceneConfiguration alloc] initWithName:@"Default Configuration"
+                                                                        sessionRole:connectingSceneSession.role];
+    // Explicitly bind SceneDelegate so iOS 15 instantiates it even when Info.plist lookup is skipped.
+    configuration.delegateClass = [SceneDelegate class];
+    return configuration;
 }
 
 @end
