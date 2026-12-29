@@ -6,8 +6,7 @@ Pod::Spec.new do |s|
   s.license      = { :type => 'MIT' }
   s.author       = { 'KuiklyLoginDemo' => 'developer@example.com' }
   s.source       = { :path => '.' }
-  # 动态 framework：Kuikly 入口类靠 NSClassFromString 动态加载，
-  # 声明 static_framework 会让 Xcode 裁掉全部 Kotlin 代码
+  s.static_framework = true
   s.libraries    = 'c++'
   s.ios.deployment_target = '15.0'
 
