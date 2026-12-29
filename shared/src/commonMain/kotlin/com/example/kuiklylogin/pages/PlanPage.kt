@@ -116,7 +116,12 @@ internal class PlanPage : BaseAppPager() {
                 hasMore = allRows.size < paged.total && incoming.isNotEmpty()
                 if (!hasMore) loadMoreHint = "已加载全部（共 ${paged.total} 条）"
                 rebuildVisiblePlans()
-                hint = if (allRows.isEmpty() && paged.total == 0) "当日暂无日计划数据" else ""
+                refreshHint = if (result.fromCache) "本地缓存（正在同步最新数据）" else ""
+                hint = if (allRows.isEmpty() && paged.total == 0) {
+                    if (result.fromCache) "本地缓存为空，正在同步…" else "当日暂无日计划数据"
+                } else {
+                    ""
+                }
             } else {
                 hasMore = false
                 hint = when (result) {
