@@ -2,7 +2,7 @@
 #import <OpenKuiklyIOSRender/KuiklyRenderViewControllerBaseDelegator.h>
 #import <OpenKuiklyIOSRender/KuiklyRenderContextProtocol.h>
 
-@interface KuiklyRenderViewController () <KuiklyRenderViewControllerBaseDelegatorDelegate>
+@interface KuiklyRenderViewController () <KuiklyRenderViewControllerBaseDelegatorDelegate, UIGestureRecognizerDelegate>
 @property (nonatomic, strong) KuiklyRenderViewControllerBaseDelegator *delegator;
 @end
 
@@ -33,11 +33,41 @@
     [super viewWillAppear:animated];
     [_delegator viewWillAppear];
     [self.navigationController setNavigationBarHidden:YES animated:NO];
+    [self updateInteractivePopGesture];
 }
 
 - (void)viewDidAppear:(BOOL)animated {
     [super viewDidAppear:animated];
     [_delegator viewDidAppear];
+    [self updateInteractivePopGesture];
+}
+
+/**
+ * 隐藏导航栏时 UINavigationController 的交互式侧滑返回仍可使用，
+ * 但需显式接管 delegate，并在根页面/转场期间禁止触发，避免与 Kuikly 内部横滑手势冲突。
+ */
+- (void)updateInteractivePopGesture {
+    UINavigationController *nav = self.navigationController;
+    if (!nav) return;
+    UIScreenEdgePanGestureRecognizer *edge = nav.interactivePopGestureRecognizer;
+    edge.delegate = self;
+    edge.cancelsTouchesInView = NO;
+    edge.enabled = nav.viewControllers.count > 1;
+}
+
+#pragma mark - UIGestureRecognizerDelegate
+
+- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)gestureRecognizer {
+    UINavigationController *nav = self.navigationController;
+    if (!nav || nav.viewControllers.count <= 1) return NO;
+    if (nav.transitionCoordinator != nil || self.isMovingFromParentViewController) return NO;
+    return YES;
+}
+
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer
+shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)otherGestureRecognizer {
+    // 允许 Kuikly 页面内横滑 Tab / 下拉刷新与系统边缘返回手势共存
+    return YES;
 }
 
 - (void)viewWillDisappear:(BOOL)animated {
