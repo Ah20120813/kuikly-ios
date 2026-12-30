@@ -20,6 +20,42 @@
     <string>1.0</string>
     <key>CFBundleVersion</key>
     <string>1</string>
+    <key>CFBundleIcons</key>
+    <dict>
+        <key>CFBundlePrimaryIcon</key>
+        <dict>
+            <key>CFBundleIconFiles</key>
+            <array>
+                <string>icon-20</string>
+                <string>icon-29</string>
+                <string>icon-40</string>
+                <string>icon-60</string>
+                <string>icon-76</string>
+                <string>icon-83.5</string>
+                <string>icon-1024</string>
+            </array>
+            <key>CFBundleIsIconPrerendered</key>
+            <true/>
+        </dict>
+    </dict>
+    <key>CFBundleIcons~ipad</key>
+    <dict>
+        <key>CFBundlePrimaryIcon</key>
+        <dict>
+            <key>CFBundleIconFiles</key>
+            <array>
+                <string>icon-20</string>
+                <string>icon-29</string>
+                <string>icon-40</string>
+                <string>icon-60</string>
+                <string>icon-76</string>
+                <string>icon-83.5</string>
+                <string>icon-1024</string>
+            </array>
+            <key>CFBundleIsIconPrerendered</key>
+            <true/>
+        </dict>
+    </dict>
     <key>UILaunchScreen</key>
     <dict/>
     <key>UIApplicationSceneManifest</key>
